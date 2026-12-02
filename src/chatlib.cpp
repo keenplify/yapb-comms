@@ -562,9 +562,7 @@ void Bot::sendToChatLegacy (StringRef message, bool teamOnly) {
 
          rcv->m_sayTextBuffer.sayText = message;
          rcv->m_sayTextBuffer.timeNextChat = game.time () + rcv->m_sayTextBuffer.chatDelay;
-      }
-      else {
-         return; // do not send to controlled bots
+         return; // Controlled bots consume the internal buffer; humans receive SayText.
       }
 
       if (((client.flags & ClientFlags::Alive) && m_isAlive)
