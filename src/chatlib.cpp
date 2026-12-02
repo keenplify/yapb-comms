@@ -516,27 +516,30 @@ bool Bot::sendTeamCallout (StringRef message, bool direct, bool urgent) {
    return true;
 }
 
-void Bot::sendAddressedReply (StringRef message, bool teamOnly, bool fromAi, bool direct) {
+bool Bot::sendSpontaneousReply (StringRef message, AiChatCue cue) {
+   return sendAddressedReply (message, cue == AiChatCue::TeamFlash, false, false, cue);
+}
+
+bool Bot::sendAddressedReply (StringRef message, bool teamOnly, bool fromAi, bool direct, AiChatCue cue) {
    // Purposeful messages work while the old random chat bank is disabled.
    // All callers use fixed strings, never text copied from a player.
    if (isSilentSubstitute () || isSimulatedAway () || m_isCreature || message.empty () || (game.is (GameFlags::FreeForAll) && teamOnly)
       || (teamOnly && !bots.hasHumanOnTeam (m_team))
-      || (!fromAi && !direct && m_lastTacticalChatTime > 0.0f && m_lastTacticalChatTime + 10.0f > game.time ())) {
-      return;
+      || (!fromAi && !direct && cue == AiChatCue::Event && m_lastTacticalChatTime > 0.0f && m_lastTacticalChatTime + 10.0f > game.time ())) {
+      return false;
    }
    m_lastTacticalChatTime = game.time ();
    String line { message };
    normalizeBotChat (line);
-   if (line.empty ()) return;
-   if (!fromAi && !direct && cv_ai_bridge && bots.aiBridgeReady ()) {
-      bots.logAiEvent (this, nullptr, line, teamOnly, true);
-      return;
-   }
-   if (m_speechQueue.length () >= 4) return;
+   if (line.empty () || (cue != AiChatCue::Event && m_speechQueue.length () >= 4)) return false;
+   if (!fromAi && !direct && cv_ai_bridge && bots.aiBridgeReady (cue)
+      && bots.logAiEvent (this, nullptr, line, teamOnly, true, cue)) return true;
+   if (m_speechQueue.length () >= 4) return false;
    m_speechQueue.emplaceLast (QueuedSpeech { line, teamOnly });
    if (m_speechQueue.length () == 1) {
       m_typingUntil = game.time () + cr::clamp (0.25f + static_cast <float> (line.length ()) * 0.018f, 0.45f, 1.25f);
    }
+   return true;
 }
 
 void Bot::sendToChatLegacy (StringRef message, bool teamOnly) {

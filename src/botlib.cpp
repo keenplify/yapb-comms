@@ -3361,11 +3361,11 @@ void Bot::update () {
                && client.ent && !game.isFakeClientEntity (client.ent)) {
                if (bots.claimFlashFeedback (m_team)) {
                   if (bots.hasRecentHumanFlashMention (m_team, m_recentFriendlyFlashAt)) {
-                     sendAddressedReply ("that flash got me too", true, true);
+                     sendSpontaneousReply ("that flash got me too", AiChatCue::TeamFlash);
                   }
                   else {
                      constexpr const char *lines[] = { "careful with that flash next time", "mind the flash next time" };
-                     sendAddressedReply (lines[rg (0, 1)], true, true);
+                     sendSpontaneousReply (lines[rg (0, 1)], AiChatCue::TeamFlash);
                   }
                }
                break;

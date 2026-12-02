@@ -121,6 +121,8 @@ struct FrameDelay {
    float time {};
 };
 
+enum class AiChatCue { Event, Passive, TeamFlash };
+
 struct QueuedSpeech {
    String text {};
    bool teamOnly {};
@@ -881,7 +883,8 @@ public:
    void sendToChat (StringRef message, bool teamOnly);
    bool sendTeamCallout (StringRef message, bool direct = false, bool urgent = false);
    bool complainAboutPing (bool afterDeath);
-   void sendAddressedReply (StringRef message, bool teamOnly, bool fromAi = false, bool direct = false);
+   bool sendSpontaneousReply (StringRef message, AiChatCue cue);
+   bool sendAddressedReply (StringRef message, bool teamOnly, bool fromAi = false, bool direct = false, AiChatCue cue = AiChatCue::Event);
    bool requestJump ();
    bool declineOptionalOrder ();
    void sendToChatLegacy (StringRef message, bool teamOnly);

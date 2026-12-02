@@ -159,11 +159,11 @@ public:
    bool isMatchCompleted () const;
    int getRoundNumber () const { return m_roundChatNumber; }
    void maintainCompetitiveLifecycle ();
-   bool aiBridgeReady () const;
+   bool aiBridgeReady (AiChatCue cue = AiChatCue::Event) const;
    String enemySightingCallout (Bot *bot);
    String enemyCalloutPlace (const Vector &position);
    void recordEnemyDamage (edict_t *victim, int damage);
-   void logAiEvent (Bot *bot, edict_t *player, StringRef text, bool teamOnly, bool canned);
+   bool logAiEvent (Bot *bot, edict_t *player, StringRef text, bool teamOnly, bool canned, AiChatCue cue = AiChatCue::Event);
    void createKillerEntity ();
    void destroyKillerEntity ();
    void touchKillerEntity (Bot *bot);

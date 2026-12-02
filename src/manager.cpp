@@ -22,16 +22,16 @@ ConVar cv_comms_debug ("comms_debug", "0", "Prints short captain and navigation 
 ConVar cv_round_chat ("round_chat", "1", "One short team-chat line near each round start and end.", true, 0.0f, 1.0f);
 ConVar cv_ai_bridge ("ai_bridge", "1", "Use the local AI sidecar for addressed chat when its provider is reachable.", true, 0.0f, 1.0f);
 
-bool BotManager::aiBridgeReady () const {
-   const auto path = strings.joinPath (bstor.getRunningPath (), folders.data, "ai", "ready");
+bool BotManager::aiBridgeReady (AiChatCue cue) const {
+   const auto path = strings.joinPath (bstor.getRunningPath (), folders.data, "ai", cue == AiChatCue::Event ? "ready" : "ready_spontaneous");
    struct stat info {};
    const auto now = std::time (nullptr);
    return stat (path.chars (), &info) == 0 && info.st_size == 0
       && info.st_mtime <= now && now - info.st_mtime <= 15;
 }
 
-void BotManager::logAiEvent (Bot *bot, edict_t *player, StringRef text, bool teamOnly, bool canned) {
-   if (teamOnly && !hasHumanOnTeam (bot->m_team)) return;
+bool BotManager::logAiEvent (Bot *bot, edict_t *player, StringRef text, bool teamOnly, bool canned, AiChatCue cue) {
+   if (teamOnly && !hasHumanOnTeam (bot->m_team)) return false;
    // Snapshot only what this bot can currently know. Canned lines are sent
    // through the same sidecar as addressed human chat and keep their channel.
    loadMapCallouts ();
@@ -70,14 +70,15 @@ void BotManager::logAiEvent (Bot *bot, edict_t *player, StringRef text, bool tea
    // The sidecar tails YaPB's log. Keep AI context out of the player's console.
    const auto logPath = bstor.buildPath (BotFile::LogFile);
    std::FILE *stream = std::fopen (logPath.chars (), "a");
-   if (!stream) return;
+   if (!stream) return false;
    const auto now = std::time (nullptr);
    char timestamp[20] {};
    const auto local = std::localtime (&now);
    if (local) std::strftime (timestamp, sizeof (timestamp), "%Y-%m-%d %H:%M:%S", local);
-   std::fprintf (stream, "%s (INFO): [YaPB ai] %s bot=%d player=%d channel=%s mode=%s bot_tags=%d phase=%s team=%d map=%s place=%s weapon=%s hp=%d money=%d friends=%d enemies=%d bomb=%d round=%.0f visible=%d slots=%d,%d,%d text=%s\n",
+   const char *kind = !canned ? "chat" : cue == AiChatCue::Passive ? "passive" : cue == AiChatCue::TeamFlash ? "team_flash" : "event";
+   const int written = std::fprintf (stream, "%s (INFO): [YaPB ai] %s bot=%d player=%d channel=%s mode=%s bot_tags=%d phase=%s team=%d map=%s place=%s weapon=%s hp=%d money=%d friends=%d enemies=%d bomb=%d round=%.0f visible=%d slots=%d,%d,%d text=%s\n",
       timestamp,
-      canned ? "event" : "chat", bot->m_index, player ? game.indexOfPlayer (player) : -1,
+      kind, bot->m_index, player ? game.indexOfPlayer (player) : -1,
       teamOnly ? "team" : "all", game.is (GameFlags::FreeForAll) ? "ffa" : "teams",
       engfuncs.pfnCVarGetFloat ("competitive_scoreboard_bot_tags") > 0.0f
          || engfuncs.pfnCVarGetFloat ("competitive_custom_game") > 0.0f,
@@ -87,7 +88,7 @@ void BotManager::logAiEvent (Bot *bot, edict_t *player, StringRef text, bool tea
       bot->m_numFriendsLeft, bot->m_numEnemiesLeft, gameState.isBombPlanted (),
       game.time () - gameState.getRoundStartTime (), visibleCount,
       visible[0], visible[1], visible[2], text.chars ());
-   std::fclose (stream);
+   return std::fclose (stream) == 0 && written > 0;
 }
 constexpr float kCaptainSilenceSeconds = 12.0f;
 
@@ -1166,8 +1167,8 @@ void BotManager::maintainCasualBanter () {
          || (bot->m_states & Sense::SeeingEnemy) || bot->m_seeEnemyTime + 3.0f > game.time ()
          || bot->m_lastTacticalChatTime + 10.0f > game.time ()) continue;
       // Fixed mild lines, normal typing/delivery and mute rules, one speaker globally.
-      bot->sendAddressedReply (casualBanterLine (m_casualBanter.sequence), false, true);
-      if (!bot->m_speechQueue.empty ()) m_casualBanter.sent (game.time ());
+      if (bot->sendSpontaneousReply (casualBanterLine (m_casualBanter.sequence), AiChatCue::Passive))
+         m_casualBanter.sent (game.time ());
       break;
    }
 }
